@@ -112,7 +112,8 @@ function playingHcp() {
   return Math.round(hcp * slope / 113 + (cr - par));        // 100% allowance
 }
 const PH = playingHcp();
-const extra = h => PH===null ? 0 : (C.si[h] <= PH ? 1 : 0) + (C.si[h] <= PH-18 ? 1 : 0);
+const extra = h => PH===null ? 0 : PH < 0 ? (C.si[h] >= 19 + PH ? -1 : 0)   // plus handicap: strokes given back from SI 18
+  : (C.si[h] <= PH ? 1 : 0) + (C.si[h] <= PH-18 ? 1 : 0);
 const points = (h,s) => (s==='x' || !s || !C) ? 0 : Math.max(0, 2 + C.par[h] + extra(h) - s);
 const cls = d => d<=-2 ? 'eagle' : d===-1 ? 'birdie' : d===1 ? 'bogey' : d>=2 ? 'dbl' : '';
 
@@ -122,7 +123,7 @@ function render() {
   document.querySelectorAll('.lang a').forEach(a => a.classList.toggle('on', a.dataset.l===lang));
   document.getElementById('title').textContent = C ? `${C.name} – ${t.title}` : t.title;
   document.getElementById('sub').textContent = C
-    ? `${C.club} · ${t.tee} ${tee} ${t.col[C.colour[tee]]||''} · HCP ${String(hcp).replace('.', lang==='en'?'.':',')} · ${new Date().toLocaleDateString(lang)}`
+    ? `${C.club} · ${t.tee} ${tee} ${t.col[C.colour[tee]]||''} · HCP ${(hcp<0?'+':'')+String(Math.abs(hcp)).replace('.', lang==='en'?'.':',')} · ${new Date().toLocaleDateString(lang)}`
     : t.other;
   const n = A.length, gross = A.reduce((s,v)=>s+(v==='x'?0:v),0);
   const picked = A.filter(v=>v==='x').length;
