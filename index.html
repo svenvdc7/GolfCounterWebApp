@@ -43,6 +43,15 @@
   .note { color:var(--muted); font-size:12px; padding:0 16px 24px; }
   .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#222; color:#fff; padding:10px 16px; border-radius:20px; font-size:14px; opacity:0; transition:opacity .2s; }
   .toast.on { opacity:1; }
+  .saved { margin:0 12px 12px; background:#fff; border-radius:12px; padding:10px 12px; font-size:14px; }
+  .saved h2 { font-size:15px; margin:2px 0 6px; }
+  .saved .avg { color:var(--muted); font-size:13px; margin-bottom:4px; }
+  .saved a.r { display:flex; justify-content:space-between; gap:8px; padding:8px 0; border-top:1px solid var(--line); color:var(--ink); text-decoration:none; }
+  .saved a.r b { color:var(--green); }
+  .saved .del { color:var(--muted); padding:0 4px; }
+  .saved svg { width:100%; height:auto; display:block; margin:4px 0 8px; }
+  .saved .csv { margin-top:8px; width:100%; }
+  button.begolfbtn { grid-column:1 / -1; background:#2e7d32; }
 </style>
 </head>
 <body>
@@ -60,11 +69,13 @@
 <table id="tbl"></table>
 <div class="begolf"><div id="lBegolf"></div><code id="list"></code></div>
 <div class="actions">
+  <button id="bBegolf" class="begolfbtn"></button>
   <button id="bCopy"></button>
   <button id="bShare" class="ghost"></button>
   <button id="bSave" class="ghost"></button>
   <button id="bClear" class="ghost"></button>
 </div>
+<div class="saved" id="saved"></div>
 <div class="note" id="note"></div>
 <div class="toast" id="toast"></div>
 <script>
@@ -80,19 +91,19 @@ const COURSES = {
        colour:{60:'white',56:'yellow',52:'blue',48:'red',42:'orange'} }
 };
 const TXT = {
-  nl:{ title:'Scorekaart', gross:'bruto slagen', ph:'extra slagen', hole:'Hole', par:'Par', si:'SI', net:'Netto', pt:'Pt',
+  nl:{ openBg:'Kopieer en open BEgolf', csv:'Exporteer als CSV (Excel)', trend:'Punten per ronde', savedT:'Bewaarde rondes', avg:'Gemiddeld', rounds:'rondes', del:'Verwijderd', title:'Scorekaart', gross:'bruto slagen', ph:'extra slagen', hole:'Hole', par:'Par', si:'SI', net:'Netto', pt:'Pt',
        out:'Uit', in:'In', tot:'Totaal', tee:'tee', other:'Andere baan', holes:'holes',
        begolf:'Slagen per hole, om in BeGolf te plakken (# = opgeraapt):', copy:'Kopieer slagen', share:'Delen', save:'Bewaar ronde', clear:'Wissen',
        copied:'Gekopieerd', saved:'Bewaard op deze gsm', cleared:'Gewist', none:'Geen scores in deze link.',
        note:'De scores zitten in de link zelf en worden niet naar een server gestuurd. Bewaarde rondes blijven enkel op deze gsm.',
        col:{white:'wit',yellow:'geel',blue:'blauw',red:'rood',orange:'oranje'} },
-  fr:{ title:'Carte de score', gross:'coups bruts', ph:'coups reçus', hole:'Trou', par:'Par', si:'SI', net:'Net', pt:'Pt',
+  fr:{ openBg:'Copier et ouvrir BEgolf', csv:'Exporter en CSV (Excel)', trend:'Points par partie', savedT:'Parties enregistrées', avg:'Moyenne', rounds:'parties', del:'Supprimé', title:'Carte de score', gross:'coups bruts', ph:'coups reçus', hole:'Trou', par:'Par', si:'SI', net:'Net', pt:'Pt',
        out:'Aller', in:'Retour', tot:'Total', tee:'départ', other:'Autre parcours', holes:'trous',
        begolf:'Coups par trou, à coller dans BeGolf (# = ramassé) :', copy:'Copier les coups', share:'Partager', save:'Enregistrer', clear:'Effacer',
        copied:'Copié', saved:'Enregistré sur ce téléphone', cleared:'Effacé', none:'Pas de scores dans ce lien.',
        note:'Les scores sont dans le lien lui-même et ne sont envoyés à aucun serveur. Les parties enregistrées restent sur ce téléphone.',
        col:{white:'blanc',yellow:'jaune',blue:'bleu',red:'rouge',orange:'orange'} },
-  en:{ title:'Scorecard', gross:'gross strokes', ph:'extra strokes', hole:'Hole', par:'Par', si:'SI', net:'Net', pt:'Pts',
+  en:{ openBg:'Copy and open BEgolf', csv:'Export as CSV (Excel)', trend:'Points per round', savedT:'Saved rounds', avg:'Average', rounds:'rounds', del:'Deleted', title:'Scorecard', gross:'gross strokes', ph:'extra strokes', hole:'Hole', par:'Par', si:'SI', net:'Net', pt:'Pts',
        out:'Out', in:'In', tot:'Total', tee:'tee', other:'Other course', holes:'holes',
        begolf:'Strokes per hole, to paste into BeGolf (# = picked up):', copy:'Copy strokes', share:'Share', save:'Save round', clear:'Clear',
        copied:'Copied', saved:'Saved on this phone', cleared:'Cleared', none:'No scores in this link.',
@@ -101,7 +112,9 @@ const TXT = {
 };
 // link format: #v=1&l=nl&c=K&t=56&h=18.4&a=546356545454&b=435445634355   (x = picked up)
 const q = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
-let lang = TXT[q.l] ? q.l : 'nl';
+// language: your own choice on this phone (stored) > language of the device (in the link) > phone language > Dutch
+const phoneLang = (navigator.language||'').slice(0,2);
+let lang = [localStorage.getItem('lang'), q.l, phoneLang, 'nl'].find(l => TXT[l]);
 const parse = s => (s||'').split('').map(ch => ch==='x' ? 'x' : ch==='-' ? null : +ch);   // - = hole not played (9-hole round, start on 10)
 const A = parse(q.a), B = parse(q.b);
 const C = COURSES[q.c], hcp = parseFloat(q.h), tee = q.t;
@@ -157,17 +170,90 @@ function render() {
 
   document.getElementById('lBegolf').textContent = t.begolf;
   document.getElementById('list').textContent = A.filter(v=>v!==null).map(v=>v==='x'?'#':v).join('');   // BeGolf: no spaces, # = picked up
-  for (const [id,key] of [['bCopy','copy'],['bShare','share'],['bSave','save'],['bClear','clear']])
+  for (const [id,key] of [['bBegolf','openBg'],['bCopy','copy'],['bShare','share'],['bSave','save'],['bClear','clear']])
     document.getElementById(id).textContent = t[key];
   document.getElementById('note').textContent = t.note;
+  renderSaved();
+}
+// summary of a saved link (same rules as above, for the list of saved rounds)
+function summarize(hash) {
+  const p = Object.fromEntries(new URLSearchParams(hash.slice(1)));
+  const a = parse(p.a), c = COURSES[p.c], h = parseFloat(p.h);
+  let ph = null;
+  if (c && c.tees[p.t] && !isNaN(h)) { const [cr,sl] = c.tees[p.t]; ph = Math.round(h*sl/113 + (cr - c.par.reduce((s,x)=>s+x,0))); }
+  const ex = i => ph===null ? 0 : ph < 0 ? (c.si[i] >= 19+ph ? -1 : 0) : (c.si[i] <= ph ? 1 : 0) + (c.si[i] <= ph-18 ? 1 : 0);
+  let gross = 0, pts = 0, n = 0;
+  a.forEach((v,i) => { if (v===null) return; n++; if (v!=='x') gross += v;
+    if (c && v!=='x' && v) pts += Math.max(0, 2 + c.par[i] + ex(i) - v); });
+  return { course: c ? c.name : TXT[lang].other, tee: p.t, gross, pts: c ? pts : null, n };
+}
+// line chart of Stableford points per full 18-hole round (oldest left), dashed line = 36 points
+function trendChart(rows, t) {
+  if (rows.length < 2) return '';
+  const W = 320, H = 120, L = 26, B = 18, T = 8, max = Math.max(40, ...rows.map(r=>r.pts)), min = Math.min(20, ...rows.map(r=>r.pts));
+  const x = i => L + i * (W - L - 8) / (rows.length - 1), y = v => T + (max - v) * (H - T - B) / (max - min);
+  const pts = rows.map((r,i) => `${x(i).toFixed(1)},${y(r.pts).toFixed(1)}`).join(' ');
+  const grid = [min, 36, max].map(v => `<line x1="${L}" x2="${W-4}" y1="${y(v)}" y2="${y(v)}" stroke="#ddd" ${v===36?'stroke-dasharray="4 3" stroke="#999"':''}/>
+    <text x="${L-4}" y="${y(v)+4}" font-size="10" text-anchor="end" fill="#888">${v}</text>`).join('');
+  const dots = rows.map((r,i) => `<circle cx="${x(i)}" cy="${y(r.pts)}" r="3.5" fill="#1d4f91"/>`).join('');
+  const lbl = [0, rows.length-1].map(i => `<text x="${x(i)}" y="${H-4}" font-size="10" text-anchor="${i?'end':'start'}" fill="#888">${new Date(rows[i].date).toLocaleDateString(lang,{day:'numeric',month:'short'})}</text>`).join('');
+  return `<div class="avg">${t.trend}</div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${t.trend}">${grid}
+    <polyline points="${pts}" fill="none" stroke="#2f6fc4" stroke-width="2"/>${dots}${lbl}</svg>`;
+}
+
+// CSV for Excel (semicolon, as Belgian Excel expects), one row per saved round
+async function exportCsv() {
+  const all = JSON.parse(localStorage.getItem('rounds')||'[]');
+  const head = ['date','course','tee','hcp','holes','gross','points', ...Array.from({length:18},(_,i)=>'P1_'+(i+1)), ...Array.from({length:18},(_,i)=>'P2_'+(i+1))];
+  const lines = [head.join(';')];
+  for (const r of all) {
+    const p = Object.fromEntries(new URLSearchParams(r.hash.slice(1))), sm = summarize(r.hash);
+    const cell = v => v===null||v===undefined ? '' : v==='x' ? 'X' : v;
+    const A = parse(p.a), B = parse(p.b);
+    lines.push([new Date(r.date).toISOString().slice(0,10), sm.course, p.t||'', (p.h||'').replace('.',','), sm.n, sm.gross, sm.pts??'',
+      ...Array.from({length:18},(_,i)=>cell(A[i])), ...Array.from({length:18},(_,i)=>cell(B[i]))].join(';'));
+  }
+  const file = new File(['\ufeff' + lines.join('\r\n')], 'golfcounter-rondes.csv', { type:'text/csv' });
+  if (navigator.canShare && navigator.canShare({ files:[file] })) { try { await navigator.share({ files:[file] }); return; } catch(e) {} }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+}
+
+function renderSaved() {
+  const t = TXT[lang], all = JSON.parse(localStorage.getItem('rounds')||'[]'), el = document.getElementById('saved');
+  if (!all.length) { el.style.display = 'none'; return; }
+  el.style.display = '';
+  const rows = all.map((r,i) => ({...summarize(r.hash), date:r.date, hash:r.hash, i})).reverse();
+  const withPts = rows.filter(r => r.pts!==null && r.n===18);
+  const avg = withPts.length ? (withPts.reduce((s,r)=>s+r.pts,0)/withPts.length).toFixed(1).replace('.', lang==='en'?'.':',') : null;
+  el.innerHTML = `<h2>${t.savedT}</h2>` + (avg ? `<div class="avg">${t.avg}: <b>${avg}</b> Stableford (${withPts.length} ${t.rounds}, 18 ${t.holes})</div>` : '') +
+    trendChart(withPts.slice().reverse(), t) +
+    rows.map(r => `<a class="r" href="${r.hash}"><span>${new Date(r.date).toLocaleDateString(lang)} · ${r.course}${r.tee?' '+r.tee:''} · ${r.n} ${t.holes}</span>
+      <span><b>${r.pts!==null ? r.pts+' pt' : ''}</b> ${r.gross} <span class="del" data-i="${r.i}">✕</span></span></a>`).join('') +
+    `<button class="ghost csv" id="bCsv">${t.csv}</button>`;
+  document.getElementById('bCsv').onclick = exportCsv;
+  el.querySelectorAll('a.r').forEach(a => a.onclick = e => {
+    if (e.target.classList.contains('del')) {
+      e.preventDefault();
+      const list = JSON.parse(localStorage.getItem('rounds')||'[]'); list.splice(+e.target.dataset.i, 1);
+      localStorage.setItem('rounds', JSON.stringify(list)); toast(TXT[lang].del); renderSaved(); return;
+    }
+    e.preventDefault(); location.hash = a.getAttribute('href').slice(1); location.reload();
+  });
 }
 function toast(msg) { const e=document.getElementById('toast'); e.textContent=msg; e.classList.add('on'); setTimeout(()=>e.classList.remove('on'),1500); }
-document.querySelectorAll('.lang a').forEach(a => a.onclick = () => { lang = a.dataset.l; render(); });
+document.querySelectorAll('.lang a').forEach(a => a.onclick = () => { lang = a.dataset.l; localStorage.setItem('lang', lang); render(); });
+// BEgolf is a web app (no App Store app): copy the strokes, then open it
+const BEGOLF_URL = 'https://i-golf.be/ords/f?p=165';
+document.getElementById('bBegolf').onclick = async () => {
+  try { await navigator.clipboard.writeText(document.getElementById('list').textContent); toast(TXT[lang].copied); } catch(e) {}
+  setTimeout(() => window.open(BEGOLF_URL, '_blank'), 400);
+};
 document.getElementById('bCopy').onclick = async () => { await navigator.clipboard.writeText(document.getElementById('list').textContent); toast(TXT[lang].copied); };
 document.getElementById('bShare').onclick = () => navigator.share && navigator.share({ title:'GolfCounter', url:location.href });
 document.getElementById('bSave').onclick = () => {
-  const all = JSON.parse(localStorage.getItem('rounds')||'[]'); all.push({ date:Date.now(), hash:location.hash });
-  localStorage.setItem('rounds', JSON.stringify(all)); toast(TXT[lang].saved);
+  const all = JSON.parse(localStorage.getItem('rounds')||'[]');
+  if (!all.some(r => r.hash===location.hash)) all.push({ date:Date.now(), hash:location.hash });   // no duplicates
+  localStorage.setItem('rounds', JSON.stringify(all)); toast(TXT[lang].saved); renderSaved();
 };
 document.getElementById('bClear').onclick = () => { history.replaceState(null,'',location.pathname); location.reload(); };
 render();
