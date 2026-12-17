@@ -39,7 +39,7 @@
   button { font:inherit; font-weight:600; padding:13px; border:0; border-radius:12px; background:var(--green); color:#fff; }
   button.ghost { background:#fff; color:var(--green); border:1.5px solid var(--green); }
   .begolf { margin:0 12px 12px; background:#fff; border-radius:12px; padding:12px; font-size:14px; }
-  .begolf code { font-size:17px; letter-spacing:1px; }
+  .begolf code { font-size:17px; letter-spacing:2px; word-break:break-all; }
   .note { color:var(--muted); font-size:12px; padding:0 16px 24px; }
   .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#222; color:#fff; padding:10px 16px; border-radius:20px; font-size:14px; opacity:0; transition:opacity .2s; }
   .toast.on { opacity:1; }
@@ -82,19 +82,19 @@ const COURSES = {
 const TXT = {
   nl:{ title:'Scorekaart', gross:'bruto slagen', ph:'extra slagen', hole:'Hole', par:'Par', si:'SI', net:'Netto', pt:'Pt',
        out:'Uit', in:'In', tot:'Totaal', tee:'tee', other:'Andere baan', holes:'holes',
-       begolf:'Slagen per hole, om over te nemen in BeGolf:', copy:'Kopieer slagen', share:'Delen', save:'Bewaar ronde', clear:'Wissen',
+       begolf:'Slagen per hole, om in BeGolf te plakken (# = opgeraapt):', copy:'Kopieer slagen', share:'Delen', save:'Bewaar ronde', clear:'Wissen',
        copied:'Gekopieerd', saved:'Bewaard op deze gsm', cleared:'Gewist', none:'Geen scores in deze link.',
        note:'De scores zitten in de link zelf en worden niet naar een server gestuurd. Bewaarde rondes blijven enkel op deze gsm.',
        col:{white:'wit',yellow:'geel',blue:'blauw',red:'rood',orange:'oranje'} },
   fr:{ title:'Carte de score', gross:'coups bruts', ph:'coups reçus', hole:'Trou', par:'Par', si:'SI', net:'Net', pt:'Pt',
        out:'Aller', in:'Retour', tot:'Total', tee:'départ', other:'Autre parcours', holes:'trous',
-       begolf:'Coups par trou, à recopier dans BeGolf :', copy:'Copier les coups', share:'Partager', save:'Enregistrer', clear:'Effacer',
+       begolf:'Coups par trou, à coller dans BeGolf (# = ramassé) :', copy:'Copier les coups', share:'Partager', save:'Enregistrer', clear:'Effacer',
        copied:'Copié', saved:'Enregistré sur ce téléphone', cleared:'Effacé', none:'Pas de scores dans ce lien.',
        note:'Les scores sont dans le lien lui-même et ne sont envoyés à aucun serveur. Les parties enregistrées restent sur ce téléphone.',
        col:{white:'blanc',yellow:'jaune',blue:'bleu',red:'rouge',orange:'orange'} },
   en:{ title:'Scorecard', gross:'gross strokes', ph:'extra strokes', hole:'Hole', par:'Par', si:'SI', net:'Net', pt:'Pts',
        out:'Out', in:'In', tot:'Total', tee:'tee', other:'Other course', holes:'holes',
-       begolf:'Strokes per hole, to copy into BeGolf:', copy:'Copy strokes', share:'Share', save:'Save round', clear:'Clear',
+       begolf:'Strokes per hole, to paste into BeGolf (# = picked up):', copy:'Copy strokes', share:'Share', save:'Save round', clear:'Clear',
        copied:'Copied', saved:'Saved on this phone', cleared:'Cleared', none:'No scores in this link.',
        note:'The scores are in the link itself and are not sent to any server. Saved rounds stay on this phone only.',
        col:{white:'white',yellow:'yellow',blue:'blue',red:'red',orange:'orange'} }
@@ -154,7 +154,7 @@ function render() {
   document.getElementById('tbl').innerHTML = n ? html : `<tr><td>${t.none}</td></tr>`;
 
   document.getElementById('lBegolf').textContent = t.begolf;
-  document.getElementById('list').textContent = A.map(v=>v==='x'?'X':v).join(' ');
+  document.getElementById('list').textContent = A.map(v=>v==='x'?'#':v).join('');   // BeGolf: no spaces, # = picked up
   for (const [id,key] of [['bCopy','copy'],['bShare','share'],['bSave','save'],['bClear','clear']])
     document.getElementById(id).textContent = t[key];
   document.getElementById('note').textContent = t.note;
