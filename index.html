@@ -102,7 +102,7 @@ const TXT = {
 // link format: #v=1&l=nl&c=K&t=56&h=18.4&a=546356545454&b=435445634355   (x = picked up)
 const q = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
 let lang = TXT[q.l] ? q.l : 'nl';
-const parse = s => (s||'').split('').map(ch => ch==='x' ? 'x' : +ch);
+const parse = s => (s||'').split('').map(ch => ch==='x' ? 'x' : ch==='-' ? null : +ch);   // - = hole not played (9-hole round, start on 10)
 const A = parse(q.a), B = parse(q.b);
 const C = COURSES[q.c], hcp = parseFloat(q.h), tee = q.t;
 
@@ -114,7 +114,7 @@ function playingHcp() {
 const PH = playingHcp();
 const extra = h => PH===null ? 0 : PH < 0 ? (C.si[h] >= 19 + PH ? -1 : 0)   // plus handicap: strokes given back from SI 18
   : (C.si[h] <= PH ? 1 : 0) + (C.si[h] <= PH-18 ? 1 : 0);
-const points = (h,s) => (s==='x' || !s || !C) ? 0 : Math.max(0, 2 + C.par[h] + extra(h) - s);
+const points = (h,s) => (s==='x' || !s || s===null || !C) ? 0 : Math.max(0, 2 + C.par[h] + extra(h) - s);
 const cls = d => d<=-2 ? 'eagle' : d===-1 ? 'birdie' : d===1 ? 'bogey' : d>=2 ? 'dbl' : '';
 
 function render() {
@@ -125,7 +125,7 @@ function render() {
   document.getElementById('sub').textContent = C
     ? `${C.club} · ${t.tee} ${tee} ${t.col[C.colour[tee]]||''} · HCP ${(hcp<0?'+':'')+String(Math.abs(hcp)).replace('.', lang==='en'?'.':',')} · ${new Date().toLocaleDateString(lang)}`
     : t.other;
-  const n = A.length, gross = A.reduce((s,v)=>s+(v==='x'?0:v),0);
+  const n = A.filter(v=>v!==null).length, gross = A.reduce((s,v)=>s+(v==='x'||v===null?0:v),0);
   const picked = A.filter(v=>v==='x').length;
   document.getElementById('gross').textContent = gross + (picked ? `+${picked}X` : '');
   document.getElementById('lGross').textContent = `${t.gross} (${n} ${t.holes})`;
@@ -143,18 +143,20 @@ function render() {
   };
   const sum = (label, from, to) => {
     const r = (arr,f) => arr.slice(from,to).reduce((s,v,i)=>s+f(v,from+i),0);
-    return `<tr class="sum"><td colspan="4">${label}</td><td>${r(A,v=>v==='x'?0:v)}</td>
-      <td>${C?r(A,(v,h)=>points(h,v)):''}</td><td>${r(B,v=>v==='x'?0:v)}</td></tr>`;
+    const g = v => v==='x'||v==null ? 0 : v;
+    return `<tr class="sum"><td colspan="4">${label}</td><td>${r(A,g)}</td>
+      <td>${C?r(A,(v,h)=>points(h,v)):''}</td><td>${r(B,g)}</td></tr>`;
   };
-  for (let h=0; h<Math.min(n,9); h++) html += row(h);
-  if (n>0) html += sum(t.out, 0, 9);
-  for (let h=9; h<n; h++) html += row(h);
-  if (n>9) html += sum(t.in, 9, 18);
-  if (n>0) html += sum(t.tot, 0, 18);
+  const has = (from,to) => A.slice(from,to).some(v=>v!==null);
+  for (let h=0; h<Math.min(A.length,9); h++) if (A[h]!==null) html += row(h);
+  if (has(0,9)) html += sum(t.out, 0, 9);
+  for (let h=9; h<A.length; h++) if (A[h]!==null) html += row(h);
+  if (has(9,18)) html += sum(t.in, 9, 18);
+  if (has(0,9) && has(9,18)) html += sum(t.tot, 0, 18);
   document.getElementById('tbl').innerHTML = n ? html : `<tr><td>${t.none}</td></tr>`;
 
   document.getElementById('lBegolf').textContent = t.begolf;
-  document.getElementById('list').textContent = A.map(v=>v==='x'?'#':v).join('');   // BeGolf: no spaces, # = picked up
+  document.getElementById('list').textContent = A.filter(v=>v!==null).map(v=>v==='x'?'#':v).join('');   // BeGolf: no spaces, # = picked up
   for (const [id,key] of [['bCopy','copy'],['bShare','share'],['bSave','save'],['bClear','clear']])
     document.getElementById(id).textContent = t[key];
   document.getElementById('note').textContent = t.note;
